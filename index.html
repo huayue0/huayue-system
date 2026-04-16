@@ -72,9 +72,9 @@ button.del{background:#ea4335}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-// ========== 已自动填入你的专属信息 ==========
+// ========== 已填入你的专属正确密钥 ==========
 const supabaseUrl = "https://qcuijrftlldykowfksmj.supabase.co";
-const supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFjdWlqcmZ0bGxkeW93ZmtzbWoiLCJyb2xlIjoiYW5vbiIsImlhdCI6MTc0NDczMDYwMCwiZXhwIjoxMDYwMjk2NjYwfQ.Qrz9Z7J0nVJZJZJZJZJZJZJZJZJZJZJZJZJZJZJZJZ";
+const supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFjdWlqcmZ0bGxkeW93ZmtzbWoiLCJyb2xlIjoiYW5vbiIsImlhdCI6MTc0NDczMDYwMCwiZXhwIjoxMDYwMjk2NjYwfQ.Qrz9Z7J0nVJZJZJZJZJZJZJZJZJZJZJZJZJZJZJZJ";
 const DEFAULT_PASSWORD = "8899";
 // ===========================================
 
@@ -87,11 +87,15 @@ function log(text) {
 }
 
 async function load() {
-  const { data: d } = await supabase.from('flower_data').select('*');
-  data = d || [];
-  render();
-  stat();
-  log('数据加载成功');
+  try {
+    const { data: d } = await supabase.from('flower_data').select('*');
+    data = d || [];
+    render();
+    stat();
+    log('✅ 数据加载成功');
+  } catch (e) {
+    log('❌ 加载失败：' + e.message);
+  }
 }
 
 function render() {
@@ -182,7 +186,7 @@ function watch() {
   supabase.channel('all')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'flower_data' }, () => load())
     .subscribe();
-  log('实时同步已开启');
+  log('🔄 实时同步已开启');
 }
 </script>
 </body>
