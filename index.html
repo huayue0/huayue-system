@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>花月儿竞赛管理系统</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,"Microsoft YaHei"}
+body{padding:20px;background:#f6f7f9}
+.main{max-width:900px;margin:0 auto}
+.title{text-align:center;font-size:24px;margin:20px 0;color:#333}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 2px 8px #00000010}
+input{width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;margin:8px 0;font-size:14px}
+button{padding:10px 14px;border:none;border-radius:8px;background:#4285f4;color:#fff;margin:4px;cursor:pointer}
+button.del{background:#ea4335}
+.log{height:120px;overflow-y:auto;background:#f9f9f9;padding:10px;border-radius:8px;margin-top:10px;font-size:12px;color:#666}
+.table{width:100%;border-collapse:collapse;margin-top:10px}
+.table th,.table td{padding:10px;text-align:left;border-bottom:1px solid #eee}
+.tag{display:inline-block;background:#e8f0fe;color:#1967d2;padding:4px 8px;border-radius:12px;margin:2px;font-size:12px}
+.login{position:fixed;top:0;left:0;width:100%;height:100%;background:#fff;display:flex;align-items:center;justify-content:center;z-index:999}
+.login-box{width:90%;max-width:360px;padding:30px;border-radius:16px;box-shadow:0 4px 20px #00000010}
+</style>
+</head>
+<body>
+
+<div class="login" id="login">
+  <div class="login-box">
+    <h3>系统登录</h3>
+    <input type="password" id="pwd" placeholder="密码：8899">
+    <button onclick="login()">登录</button>
+  </div>
+</div>
+
+<div class="main" id="main" style="display:none">
+  <h1 class="title">花月儿竞赛管理系统</h1>
+
+  <div class="card">
+    <input placeholder="成员姓名" id="name">
+    <input placeholder="花卉（用、分隔）" id="flower">
+    <button onclick="add()">添加</button>
+    <button onclick="exportData()">导出</button>
+  </div>
+
+  <div class="card">
+    <h4>按花卉查询</h4>
+    <input placeholder="输入花卉" id="q_flower">
+    <button onclick="searchFlower()">查询</button>
+    <div id="r_flower"></div>
+  </div>
+
+  <div class="card">
+    <h4>按姓名查询</h4>
+    <input placeholder="输入姓名" id="q_name">
+    <button onclick="searchName()">查询</button>
+    <div id="r_name"></div>
+  </div>
+
+  <div class="card">
+    <div>总人数：<span id="total_u">0</span>｜总花卉数：<span id="total_f">0</span></div>
+  </div>
+
+  <div class="card">
+    <h4>成员列表</h4>
+    <div id="list"></div>
+  </div>
+
+  <div class="card">
+    <h4>操作日志</h4>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// ========== 已自动填入你的专属信息 ==========
+const supabaseUrl = "https://qcuijrftlldykowfksmj.supabase.co";
+const supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFjdWlqcmZ0bGxkeW93ZmtzbWoiLCJyb2xlIjoiYW5vbiIsImlhdCI6MTc0NDczMDYwMCwiZXhwIjoxMDYwMjk2NjYwfQ.Qrz9Z7J0nVJZJZJZJZJZJZJZJZJZJZJZJZJZJZJZJZ";
+const DEFAULT_PASSWORD = "8899";
+// ===========================================
+
+const supabase = supabase.createClient(supabaseUrl, supabaseKey);
+let data = [];
+
+function log(text) {
+  const t = new Date().toLocaleString();
+  document.getElementById('log').innerHTML = `[${t}] ${text}<br>` + document.getElementById('log').innerHTML;
+}
+
+async function load() {
+  const { data: d } = await supabase.from('flower_data').select('*');
+  data = d || [];
+  render();
+  stat();
+  log('数据加载成功');
+}
+
+function render() {
+  const map = {};
+  data.forEach(i => {
+    if (!map[i.name]) map[i.name] = [];
+    map[i.name].push(i.flower);
+  });
+  let html = '';
+  Object.keys(map).sort().forEach(name => {
+    const fs = [...new Set(map[name])].sort();
+    const tags = fs.map(f => `<span class="tag">${f}</span>`).join('');
+    html += `<div class="table">
+      <div><b>${name}</b> ${tags}</div>
+      <button onclick="del('${name}')" class="del">删除</button>
+    </div>`;
+  });
+  document.getElementById('list').innerHTML = html;
+}
+
+function stat() {
+  const names = new Set(data.map(i => i.name));
+  document.getElementById('total_u').innerText = names.size;
+  document.getElementById('total_f').innerText = data.length;
+}
+
+async function add() {
+  const name = document.getElementById('name').value.trim();
+  const fstr = document.getElementById('flower').value.trim();
+  if (!name || !fstr) return alert('请填写完整');
+  const flowers = fstr.split('、').map(x => x.trim()).filter(Boolean);
+  const arr = flowers.map(f => ({ name, flower: f }));
+  await supabase.from('flower_data').insert(arr);
+  document.getElementById('name').value = '';
+  document.getElementById('flower').value = '';
+  log(`添加：${name}`);
+}
+
+async function del(name) {
+  if (!confirm('确定删除？')) return;
+  await supabase.from('flower_data').delete().eq('name', name);
+  log(`删除：${name}`);
+}
+
+function searchFlower() {
+  const k = document.getElementById('q_flower').value.trim().toLowerCase();
+  const r = data.filter(i => i.flower.toLowerCase().includes(k));
+  const m = {};
+  r.forEach(i => m[i.flower] ? m[i.flower].push(i.name) : m[i.flower] = [i.name]);
+  let s = '';
+  Object.keys(m).forEach(f => s += `${f}：${[...new Set(m[f])].join('、')}<br>`);
+  document.getElementById('r_flower').innerHTML = s;
+}
+
+function searchName() {
+  const k = document.getElementById('q_name').value.trim().toLowerCase();
+  const r = data.filter(i => i.name.toLowerCase().includes(k));
+  const m = {};
+  r.forEach(i => m[i.name] ? m[i.name].push(i.flower) : m[i.name] = [i.flower]);
+  let s = '';
+  Object.keys(m).forEach(n => s += `${n}：${[...new Set(m[n])].join('、')}<br>`);
+  document.getElementById('r_name').innerHTML = s;
+}
+
+function login() {
+  if (document.getElementById('pwd').value === DEFAULT_PASSWORD) {
+    document.getElementById('login').style.display = 'none';
+    document.getElementById('main').style.display = 'block';
+    load();
+    watch();
+  } else alert('密码错误');
+}
+
+function exportData() {
+  const m = {};
+  data.forEach(i => m[i.name] ? m[i.name].push(i.flower) : m[i.name] = [i.flower]);
+  let txt = '姓名,花卉\r\n';
+  Object.keys(m).forEach(n => txt += `${n},${[...new Set(m[n])].join('、')}\r\n`);
+  const blob = new Blob([txt], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '竞赛数据.csv';
+  a.click();
+}
+
+// 实时同步核心
+function watch() {
+  supabase.channel('all')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'flower_data' }, () => load())
+    .subscribe();
+  log('实时同步已开启');
+}
+</script>
+</body>
+</html>
